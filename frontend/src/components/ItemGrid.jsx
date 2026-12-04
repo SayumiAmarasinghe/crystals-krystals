@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { usePiecesByCategory } from "../hooks/usePiecesByCategory.js";
 import {
   getPieceName,
@@ -6,7 +6,58 @@ import {
   getPiecePhotoUrl,
   getPlainText,
 } from "../utils.js";
+import { PieceDetailModal } from "./search/PieceDetailModal.jsx";
 import "./ItemGrid.css";
+
+function getPieceIdentifier(piece, index) {
+  return String(piece?.documentId ?? piece?.id ?? index);
+}
+
+function extractPhotoUrls(piece) {
+  const attrs = piece?.attributes ?? piece ?? {};
+  const rawPhotos = Array.isArray(attrs.Photo)
+    ? attrs.Photo
+    : Array.isArray(attrs.Photo?.data)
+      ? attrs.Photo.data.map((item) => item.attributes ?? item)
+      : attrs.Photo
+        ? [attrs.Photo]
+        : [];
+
+  const urls = rawPhotos
+    .map(
+      (photo) =>
+        photo?.formats?.large?.url ??
+        photo?.formats?.medium?.url ??
+        photo?.url ??
+        photo?.formats?.thumbnail?.url
+    )
+    .filter(Boolean);
+
+  if (urls.length > 0) return urls;
+  const fallback = getPiecePhotoUrl(piece);
+  return fallback ? [fallback] : [];
+}
+
+function toModalProduct(piece, index) {
+  const attrs = piece?.attributes ?? piece ?? {};
+  const identifier = getPieceIdentifier(piece, index);
+  const imageUrls = extractPhotoUrls(piece);
+
+  return {
+    id: identifier,
+    documentId: piece?.documentId,
+    name: getPieceName(piece) || "Untitled Piece",
+    category: attrs.category?.Name ?? attrs.category?.data?.attributes?.Name ?? "",
+    material: attrs.material?.Name ?? attrs.material?.data?.attributes?.Name ?? "",
+    collection: attrs.Collection ?? "",
+    description: getPlainText(getPieceDescription(piece)),
+    notes: attrs.Notes ? getPlainText(attrs.Notes) : undefined,
+    imageUrl: getPiecePhotoUrl(piece) || imageUrls[0],
+    imageUrls,
+    href: window.location.pathname,
+    featured: Boolean(attrs.featured),
+  };
+}
 
 export default function ItemGrid({
   categoryTitle,
@@ -18,7 +69,7 @@ export default function ItemGrid({
   const { items, loading, error } = usePiecesByCategory(
     categoryTitle,
     material,
-    featured,
+    featured
   );
 
   const heading = featured
@@ -31,9 +82,16 @@ export default function ItemGrid({
 
   const [showAll, setShowAll] = useState(false);
   const [canScroll, setCanScroll] = useState(false);
+  const [highlightedId, setHighlightedId] = useState(null);
+  const [selectedPiece, setSelectedPiece] = useState(null);
 
   const isCarousel = layout === "carousel";
   const showGrid = !isCarousel || showAll;
+
+  const requestedPieceId = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("piece");
+  }, []);
 
   useEffect(() => {
     const checkScrollability = () => {
@@ -48,6 +106,40 @@ export default function ItemGrid({
     return () => window.removeEventListener("resize", checkScrollability);
   }, [items, showGrid]);
 
+  useEffect(() => {
+    if (!requestedPieceId || items.length === 0) return;
+
+    const matchIndex = items.findIndex(
+      (piece, idx) => getPieceIdentifier(piece, idx) === requestedPieceId
+    );
+    if (matchIndex === -1) return;
+
+    const matchedPiece = items[matchIndex];
+    const matchedId = getPieceIdentifier(matchedPiece, matchIndex);
+
+    if (isCarousel) {
+      setShowAll(true);
+    }
+    setHighlightedId(matchedId);
+    setSelectedPiece(toModalProduct(matchedPiece, matchIndex));
+
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`piece-${CSS.escape(matchedId)}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 80);
+
+    const clearHighlightTimer = window.setTimeout(() => {
+      setHighlightedId((current) => (current === matchedId ? null : current));
+    }, 3000);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(clearHighlightTimer);
+    };
+  }, [requestedPieceId, items, isCarousel]);
+
   function scrollItems(direction) {
     const rail = railRef.current;
     if (!rail || items.length === 0) return;
@@ -57,10 +149,8 @@ export default function ItemGrid({
     const itemStep = cardWidth + gap;
     if (!itemStep) return;
 
-    let currentIndex = Math.round(rail.scrollLeft / itemStep);
-    let nextIndex = currentIndex + direction;
-
-    nextIndex = Math.max(0, Math.min(nextIndex, items.length - 1));
+    const currentIndex = Math.round(rail.scrollLeft / itemStep);
+    const nextIndex = Math.max(0, Math.min(currentIndex + direction, items.length - 1));
 
     rail.scrollTo({
       left: rail.children[nextIndex].offsetLeft - rail.offsetLeft,
@@ -93,6 +183,7 @@ export default function ItemGrid({
               </button>
             </div>
           )}
+
           <div className="product-grid-frame">
             <div
               ref={railRef}
@@ -103,12 +194,33 @@ export default function ItemGrid({
               }
             >
               {items.map((piece, index) => {
+                const pieceId = getPieceIdentifier(piece, index);
                 const name = getPieceName(piece);
                 const description = getPieceDescription(piece);
                 const photoUrl = getPiecePhotoUrl(piece);
+                const isHighlighted = highlightedId === pieceId;
 
                 return (
-                  <div key={`${piece.id || index}`} className="product-card">
+                  <div
+                    key={pieceId}
+                    id={`piece-${pieceId}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setHighlightedId(pieceId);
+                      setSelectedPiece(toModalProduct(piece, index));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setHighlightedId(pieceId);
+                        setSelectedPiece(toModalProduct(piece, index));
+                      }
+                    }}
+                    className={`product-card ${
+                      isHighlighted ? "product-card--highlighted" : ""
+                    }`}
+                  >
                     <div className="image-wrapper">
                       {photoUrl ? (
                         <img
@@ -163,6 +275,11 @@ export default function ItemGrid({
           </div>
         </>
       )}
+
+      <PieceDetailModal
+        piece={selectedPiece}
+        onClose={() => setSelectedPiece(null)}
+      />
     </section>
   );
 }

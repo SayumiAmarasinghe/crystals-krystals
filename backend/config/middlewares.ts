@@ -29,7 +29,19 @@ const config: Core.Config.Middlewares = [
       },
     },
   },
-  "strapi::cors",
+  {
+    name: 'strapi::cors',
+    config: {
+      origin: [
+        'http://localhost:5173',
+        // Add your production site URL here as well, e.g. 'https://crystalskrystals.com'
+      ],
+      methods: ['GET', 'HEAD', 'OPTIONS'],
+      headers: ['Content-Type', 'Authorization', 'Origin', 'Accept'],
+      keepHeaderOnError: true,
+    },
+  },
+
   "strapi::poweredBy",
   "strapi::query",
   "strapi::body",

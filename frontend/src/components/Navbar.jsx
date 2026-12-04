@@ -1,21 +1,29 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import '../navbar.css';
-import { Link } from 'react-router-dom';
+import { JewelrySearch } from './search/JewelrySearch';
 
 const Navbar = () => {
   const [isShopOpen, setIsShopOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
-    <nav className="navbar-container">
-      {/* Brand Logo */}
-      <div className="navbar-logo">
-        <Link to="/">Crystal&apos;s Krystals</Link>
+    <header className="navbar-container">
+      {/* Top Row: Brand Logo (Left) + Search Bar (Right) */}
+      <div className="navbar-top">
+        <div className="navbar-logo">
+          <Link to="/">Crystal&apos;s Krystals</Link>
+        </div>
+
+        <div className="search-bar">
+          <JewelrySearch onNavigate={(url) => navigate(url)} />
+        </div>
       </div>
 
-      {/* Navigation Links */}
-      <div className="navbar-links">
+      {/* Bottom Row: Centered Navigation Links */}
+      <nav aria-label="Primary" className="navbar-links">
         <Link to="/">Home</Link>
-        
+
         {/* Shop Dropdown */}
         <div
           className="dropdown"
@@ -25,7 +33,7 @@ const Navbar = () => {
           <Link to="/shop" className="dropdown-toggle">
             Shop
           </Link>
-          
+
           {isShopOpen && (
             <div className="dropdown-menu">
               <div className="dropdown-submenu">
@@ -49,8 +57,8 @@ const Navbar = () => {
         <Link to="/about">About</Link>
         <Link to="/events">Events</Link>
         <Link to="/contact">Contact Us</Link>
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 };
 

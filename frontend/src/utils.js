@@ -363,5 +363,27 @@ export function getTestimonialPhotoUrl(testimonial) {
   return path.startsWith("http") ? path : `${STRAPI_URL}${path}`;
 }
 
+export function getPiecePhotoUrls(piece, strapiUrl = "") {
+  const attrs = piece?.attributes ?? piece ?? {};
+  const rawPhotos = Array.isArray(attrs.Photo)
+    ? attrs.Photo
+    : Array.isArray(attrs.Photo?.data)
+      ? attrs.Photo.data.map((item) => item.attributes ?? item)
+      : attrs.Photo
+        ? [attrs.Photo]
+        : [];
+
+  return rawPhotos
+    .map((photo) => {
+      const url =
+        photo?.formats?.large?.url ??
+        photo?.formats?.medium?.url ??
+        photo?.url ??
+        photo?.formats?.thumbnail?.url;
+      if (!url) return null;
+      return url.startsWith("http") ? url : `${strapiUrl}${url}`;
+    })
+    .filter(Boolean);
+}
 
 
