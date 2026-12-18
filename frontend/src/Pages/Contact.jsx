@@ -4,9 +4,11 @@ import Footer from '../components/Footer';
 import './Contact.css';
 import logo from '../assets/fonts/About Photos/crystal-transparent-logo.png';
 
-const EMAIL_KEY = process.env.EMAIL_KEY;
+//const EMAIL_KEY = process.env.EMAIL_KEY;\
+const EMAIL_KEY = import.meta.env.VITE_EMAIL_KEY;
 
 const Contact = () => {
+  console.log('Formspree key:', EMAIL_KEY);
   return (
     <div className="contact-page">
       <form action={`https://formspree.io/f/${EMAIL_KEY}`} method="POST" className="form">
